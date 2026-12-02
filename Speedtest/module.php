@@ -54,7 +54,10 @@ class Speedtest extends IPSModule
         parent::MessageSink($tstamp, $senderID, $message, $data);
 
         if ($message == IPS_KERNELMESSAGE && $data[0] == KR_READY) {
-            $this->SetUpdateInterval();
+            $module_disable = $this->ReadPropertyBoolean('module_disable');
+            if ($module_disable == false) {
+                $this->SetUpdateInterval();
+            }
         }
     }
 
@@ -66,18 +69,18 @@ class Speedtest extends IPSModule
         $path = $this->ReadPropertyString('full_path');
         switch ($version) {
             case self::$MODE_OOKLA:
-                $cmd = $path != '' ? $path : 'speedtest';
+                $cmd = $path != '' ? escapeshellarg($path) : 'speedtest';
                 $cmd .= ' --version --accept-license --accept-gdpr';
                 $prog = 'speedtest';
                 break;
             case self::$MODE_SPEEDTEST_CLI:
-                $cmd = $path != '' ? $path : 'speedtest-cli';
+                $cmd = $path != '' ? escapeshellarg($path) : 'speedtest-cli';
                 $cmd .= ' --version';
                 $prog = 'speedtest-cli';
                 break;
             default:
                 $prog = '';
-                return $s;
+                break;
         }
 
         if ($prog != '') {
@@ -179,7 +182,7 @@ class Speedtest extends IPSModule
         $version = $this->ReadPropertyInteger('program_version');
         switch ($version) {
             case self::$MODE_SPEEDTEST_CLI:
-                $cmd = $path != '' ? $path : 'speedtest-cli';
+                $cmd = $path != '' ? escapeshellarg($path) : 'speedtest-cli';
                 $cmd .= ' --list';
                 $data = exec($cmd . ' 2>&1', $output, $exitcode);
                 $n = 0;
@@ -198,7 +201,7 @@ class Speedtest extends IPSModule
                 }
                 break;
             case self::$MODE_OOKLA:
-                $cmd = $path != '' ? $path : 'speedtest';
+                $cmd = $path != '' ? escapeshellarg($path) : 'speedtest';
                 $cmd .= ' --servers';
                 $data = exec($cmd . ' 2>&1', $output, $exitcode);
                 $n = 0;
@@ -354,7 +357,7 @@ class Speedtest extends IPSModule
         $version = $this->ReadPropertyInteger('program_version');
         switch ($version) {
             case self::$MODE_SPEEDTEST_CLI:
-                $cmd = $path != '' ? $path : 'speedtest-cli';
+                $cmd = $path != '' ? escapeshellarg($path) : 'speedtest-cli';
                 $cmd .= ' --json';
 
                 // use https instead of http
@@ -380,18 +383,27 @@ class Speedtest extends IPSModule
                 if ($exclude_server != '') {
                     $serverV = explode(',', $exclude_server);
                     foreach ($serverV as $server) {
+                        $server = trim($server);
+                        if (preg_match('/^[0-9]+$/', $server) !== 1) {
+                            $this->SendDebug(__FUNCTION__, 'ignore invalid server-id "' . $server . '" in exclude_server', 0);
+                            continue;
+                        }
                         $cmd .= ' --exclude=' . $server;
                     }
                 }
                 break;
             case self::$MODE_OOKLA:
-                $cmd = $path != '' ? $path : 'speedtest';
+                $cmd = $path != '' ? escapeshellarg($path) : 'speedtest';
                 $cmd .= ' --format=json --accept-license --accept-gdpr';
 
                 // Specify a server ID to test against.
                 if ($preferred_server > 0) {
                     $cmd .= ' --server-id=' . $preferred_server;
                 }
+                break;
+            default:
+                $this->SendDebug(__FUNCTION__, 'unknown program version ' . $version . ' => skip', 0);
+                return;
         }
 
         $this->SendDebug(__FUNCTION__, 'cmd="' . $cmd . '"', 0);
@@ -433,68 +445,38 @@ class Speedtest extends IPSModule
         $ip = '';
         $sponsor = '';
         $id = '';
-        $ping = '';
-        $download = '';
-        $upload = '';
+        $ping = null;
+        $download = null;
+        $upload = null;
 
         if ($ok) {
             $this->SendDebug(__FUNCTION__, 'data=' . $data, 0);
-            $jdata = json_decode($data, true);
-            if ($jdata == '') {
+            $jdata = @json_decode((string) $data, true);
+            if ($jdata == false) {
                 $ok = false;
                 $err = 'malformed data';
             } else {
                 $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
                 switch ($version) {
                     case self::$MODE_SPEEDTEST_CLI:
-                        if (isset($jdata['client']['isp'])) {
-                            $isp = $jdata['client']['isp'];
-                        }
-                        if (isset($jdata['client']['ip'])) {
-                            $ip = $jdata['client']['ip'];
-                        }
-                        if (isset($jdata['server']['sponsor'])) {
-                            $sponsor = $jdata['server']['sponsor'];
-                        }
-                        if (isset($jdata['server']['id'])) {
-                            $id = $jdata['server']['id'];
-                        }
-                        if (isset($jdata['ping'])) {
-                            $ping = $jdata['ping'];
-                        }
-                        if (isset($jdata['download'])) {
-                            // Umrechnung von Bit auf MBit mit 2 Nachkommastellen
-                            $download = floor($jdata['download'] / (1024 * 1024) * 10000) / 10000;
-                        }
-                        if (isset($jdata['upload'])) {
-                            // Umrechnung von Bit auf MBit mit 2 Nachkommastellen
-                            $upload = floor($jdata['upload'] / (1024 * 1024) * 10000) / 10000;
-                        }
+                        $isp = $jdata['client']['isp'] ?? '';
+                        $ip = $jdata['client']['ip'] ?? '';
+                        $sponsor = $jdata['server']['sponsor'] ?? '';
+                        $id = $jdata['server']['id'] ?? '';
+                        $ping = $jdata['ping'] ?? null;
+                        // Umrechnung von Bit/s auf MBit/s mit 4 Nachkommastellen
+                        $download = isset($jdata['download']) ? floor(floatval($jdata['download']) / (1024 * 1024) * 10000) / 10000 : null;
+                        $upload = isset($jdata['upload']) ? floor(floatval($jdata['upload']) / (1024 * 1024) * 10000) / 10000 : null;
                         break;
                     case self::$MODE_OOKLA:
-                        if (isset($jdata['isp'])) {
-                            $isp = $jdata['isp'];
-                        }
-                        if (isset($jdata['interface']['externalIp'])) {
-                            $ip = $jdata['interface']['externalIp'];
-                        }
-                        if (isset($jdata['server']['name'])) {
-                            $sponsor = $jdata['server']['name'];
-                        }
-                        if (isset($jdata['server']['id'])) {
-                            $id = $jdata['server']['id'];
-                        }
-                        if (isset($jdata['ping']['latency'])) {
-                            $ping = $jdata['ping']['latency'];
-                        }
-                        if (isset($jdata['download']['bandwidth'])) {
-                            // Umrechnung von Bit auf MBit mit 2 Nachkommastellen
-                            $download = floor(floatval($jdata['download']['bandwidth']) * 8.0 / 10000) / 100;
-                        }
-                        if (isset($jdata['upload']['bandwidth'])) {
-                            // Umrechnung von Bit auf MBit mit 2 Nachkommastellen
-                            $upload = floor(floatval($jdata['upload']['bandwidth']) * 8.0 / 10000) / 100;
-                        }
+                        $isp = $jdata['isp'] ?? '';
+                        $ip = $jdata['interface']['externalIp'] ?? '';
+                        $sponsor = $jdata['server']['name'] ?? '';
+                        $id = $jdata['server']['id'] ?? '';
+                        $ping = $jdata['ping']['latency'] ?? null;
+                        // Umrechnung von Byte/s auf MBit/s mit 2 Nachkommastellen
+                        $download = isset($jdata['download']['bandwidth']) ? floor(floatval($jdata['download']['bandwidth']) * 8.0 / 10000) / 100 : null;
+                        $upload = isset($jdata['upload']['bandwidth']) ? floor(floatval($jdata['upload']['bandwidth']) * 8.0 / 10000) / 100 : null;
                         break;
                 }
                 $this->SendDebug(__FUNCTION__, ' ... isp=' . $isp . ', ip=' . $ip . ', sponsor=' . $sponsor . ', id=' . $id . ', ping=' . $ping . ', download=' . $download . ', upload=' . $upload, 0);
@@ -510,9 +492,15 @@ class Speedtest extends IPSModule
             $this->SetValue('ISP', $isp);
             $this->SetValue('IP', $ip);
             $this->SetValue('Server', $sponsor);
-            $this->SetValue('Ping', $ping);
-            $this->SetValue('Upload', $upload);
-            $this->SetValue('Download', $download);
+            if ($ping !== null) {
+                $this->SetValue('Ping', floatval($ping));
+            }
+            if ($upload !== null) {
+                $this->SetValue('Upload', $upload);
+            }
+            if ($download !== null) {
+                $this->SetValue('Download', $download);
+            }
             $this->MaintainStatus(IS_ACTIVE);
         } else {
             $msg = 'failed: exitcode=' . $exitcode . ', err=' . $err;
