@@ -1,5 +1,8 @@
 # Versions-Historie
 
+- 2.14.1 @ 03.12.2026 17:15
+  - Fix: im Programmpfad vorangestellte Umgebungsvariablen (z. B. HOME=/root /usr/bin/speedtest) funktionierten seit 2.14 nicht mehr
+
 - 2.14 @ 02.12.2026 14:09
   - Fix: bei Systemstart wurde der Aktualisierungs-Timer auch bei deaktivierter Instanz gesetzt
   - Fix: ungültige Programmversion wurde bei der Prüfung der Voraussetzungen nicht erkannt

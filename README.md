@@ -85,7 +85,7 @@ Führt einen Test durch; `$preferred_server` ist die ID des gewünschten Servers
 | zu ignorierende Server          | string  |              | Komma-separierte Liste von Server-ID's, die bei der automatischen Auswahl ignoriert werden sollen |
 | Option --no-pre-allocate setzen | boolean |              | Die Option dient zur Vermeinung von Engpässen auf Systemen mit wenig Hauptspeicher |
 |                                 |         |              | |
-| Programmpfad                    | string  |              | der absolute vollständige Programmpfad, nur erforderlich bei irregulärer Installation des Testprogramms |
+| Programmpfad                    | string  |              | der absolute vollständige Programmpfad, nur erforderlich bei irregulärer Installation des Testprogramms; davor sind Umgebungsvariablen möglich, z. B. `HOME=/root /usr/bin/speedtest` |
 |                                 |         |              | |
 | Aktualisiere Daten ...          | integer | 60           | Aktualisierungsintervall, Angabe in Minuten |
 

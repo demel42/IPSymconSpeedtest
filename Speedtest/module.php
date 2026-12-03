@@ -69,12 +69,12 @@ class Speedtest extends IPSModule
         $path = $this->ReadPropertyString('full_path');
         switch ($version) {
             case self::$MODE_OOKLA:
-                $cmd = $path != '' ? escapeshellarg($path) : 'speedtest';
+                $cmd = $this->BuildProgramCmd($path, 'speedtest');
                 $cmd .= ' --version --accept-license --accept-gdpr';
                 $prog = 'speedtest';
                 break;
             case self::$MODE_SPEEDTEST_CLI:
-                $cmd = $path != '' ? escapeshellarg($path) : 'speedtest-cli';
+                $cmd = $this->BuildProgramCmd($path, 'speedtest-cli');
                 $cmd .= ' --version';
                 $prog = 'speedtest-cli';
                 break;
@@ -94,6 +94,23 @@ class Speedtest extends IPSModule
         }
 
         return $r;
+    }
+
+    // full_path may be preceded by environment assignments, e.g. "HOME=/root /usr/bin/speedtest";
+    // variable names are validated, values and program path are escaped separately
+    private function BuildProgramCmd(string $path, string $default)
+    {
+        $path = trim($path);
+        if ($path == '') {
+            return $default;
+        }
+        $parts = [];
+        while (preg_match('/^([A-Za-z_][A-Za-z0-9_]*)=(\S*)\s+(.+)$/', $path, $r) === 1) {
+            $parts[] = $r[1] . '=' . escapeshellarg($r[2]);
+            $path = $r[3];
+        }
+        $parts[] = escapeshellarg($path);
+        return implode(' ', $parts);
     }
 
     public function ApplyChanges()
@@ -182,7 +199,7 @@ class Speedtest extends IPSModule
         $version = $this->ReadPropertyInteger('program_version');
         switch ($version) {
             case self::$MODE_SPEEDTEST_CLI:
-                $cmd = $path != '' ? escapeshellarg($path) : 'speedtest-cli';
+                $cmd = $this->BuildProgramCmd($path, 'speedtest-cli');
                 $cmd .= ' --list';
                 $data = exec($cmd . ' 2>&1', $output, $exitcode);
                 $n = 0;
@@ -201,7 +218,7 @@ class Speedtest extends IPSModule
                 }
                 break;
             case self::$MODE_OOKLA:
-                $cmd = $path != '' ? escapeshellarg($path) : 'speedtest';
+                $cmd = $this->BuildProgramCmd($path, 'speedtest');
                 $cmd .= ' --servers';
                 $data = exec($cmd . ' 2>&1', $output, $exitcode);
                 $n = 0;
@@ -357,7 +374,7 @@ class Speedtest extends IPSModule
         $version = $this->ReadPropertyInteger('program_version');
         switch ($version) {
             case self::$MODE_SPEEDTEST_CLI:
-                $cmd = $path != '' ? escapeshellarg($path) : 'speedtest-cli';
+                $cmd = $this->BuildProgramCmd($path, 'speedtest-cli');
                 $cmd .= ' --json';
 
                 // use https instead of http
@@ -393,7 +410,7 @@ class Speedtest extends IPSModule
                 }
                 break;
             case self::$MODE_OOKLA:
-                $cmd = $path != '' ? escapeshellarg($path) : 'speedtest';
+                $cmd = $this->BuildProgramCmd($path, 'speedtest');
                 $cmd .= ' --format=json --accept-license --accept-gdpr';
 
                 // Specify a server ID to test against.
