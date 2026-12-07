@@ -89,7 +89,7 @@ Führt einen Test durch; `$preferred_server` ist die ID des gewünschten Servers
 |                                 |         |              | |
 | Aktualisiere Daten ...          | integer | 60           | Aktualisierungsintervall, Angabe in Minuten |
 
-Dіe Gesamtliste der Server erhält man mittels Shell-Kommand `speedtest-cli --list` resp. `speedtest --servers`<br>
+Die Gesamtliste der Server erhält man mittels Shell-Kommand `speedtest-cli --list` resp. `speedtest --servers`<br>
 
 I.d.R ist die automatische Ermittlung der Servers völlig ausreichend. Manchmal ist es aber so, das ein Server bei guter Erreichbarkeit einen zu geringen Durchsatz bietet; dann sollte man diesen Server ignorieren.
 

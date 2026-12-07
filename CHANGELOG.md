@@ -1,5 +1,10 @@
 # Versions-Historie
 
+- 2.14.2 @ 07.12.2026 12:34
+  - Fix: Schreibfehler in der Dokumentation
+  - interne Änderungen
+    - GitHub-Action (Style-Check) entfernt
+
 - 2.14.1 @ 03.12.2026 17:15
   - Fix: im Programmpfad vorangestellte Umgebungsvariablen (z. B. HOME=/root /usr/bin/speedtest) funktionierten seit 2.14 nicht mehr
 
